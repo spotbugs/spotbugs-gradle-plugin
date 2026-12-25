@@ -89,6 +89,69 @@ class CacheabilityFunctionalTest extends BaseFunctionalTest {
         new File(buildDir2, "build/reports/spotbugs/main.txt").exists()
     }
 
+    /**
+     * @see <a href="https://github.com/spotbugs/spotbugs-gradle-plugin/issues/1850">GitHub Issues</a>
+     */
+    def 'spotbugsMain with another required report is not restored from the build cache'() {
+        given:
+        initializeBuildFile(rootDir, Instant.now())
+        new File(rootDir, "settings.gradle").write """
+            |buildCache {
+            |    local {
+            |        directory = file("build-cache")
+            |    }
+            |}
+            |""".stripMargin()
+        new File(rootDir, "build.gradle").write """
+            |plugins {
+            |    id 'java'
+            |    id 'com.github.spotbugs'
+            |}
+            |
+            |version = 1.0
+            |
+            |repositories {
+            |    mavenCentral()
+            |}
+            |spotbugsMain {
+            |    reports {
+            |        xml.required = project.property('reportFormat') == 'xml'
+            |        html.required = project.property('reportFormat') == 'html'
+            |    }
+            |}
+            |""".stripMargin()
+        def buildDir = new File(rootDir, "build")
+
+        when:
+        BuildResult xmlResult = gradleRunner
+                .withArguments(':spotbugsMain', '-PreportFormat=xml')
+                .build()
+
+        then:
+        xmlResult.task(":spotbugsMain").outcome == TaskOutcome.SUCCESS
+        new File(buildDir, "reports/spotbugs/main.xml").text.contains("<BugCollection")
+
+        when:
+        buildDir.deleteDir()
+        BuildResult htmlResult = gradleRunner
+                .withArguments(':spotbugsMain', '-PreportFormat=html')
+                .build()
+
+        then:
+        htmlResult.task(":spotbugsMain").outcome == TaskOutcome.SUCCESS
+        !new File(buildDir, "reports/spotbugs/main.html").text.contains("<BugCollection")
+
+        when:
+        buildDir.deleteDir()
+        BuildResult cachedXmlResult = gradleRunner
+                .withArguments(':spotbugsMain', '-PreportFormat=xml')
+                .build()
+
+        then:
+        cachedXmlResult.task(":spotbugsMain").outcome == TaskOutcome.FROM_CACHE
+        new File(buildDir, "reports/spotbugs/main.xml").text.contains("<BugCollection")
+    }
+
     def 'spotbugsMain is cacheable even when no report is configured'() {
         given:
         def buildFile = new File(rootDir, "build.gradle")
