@@ -367,6 +367,19 @@ abstract class SpotBugsTask :
             ),
         )
 
+        // The report files above are unnamed outputs, so the build cache key does not depend on the
+        // report format. Without this input, a build that requires only the HTML report could restore
+        // the XML report under the name of the HTML report.
+        // The cast avoids the internal type TaskInputsInternal, as for the outputs above.
+        (inputs as org.gradle.api.tasks.TaskInputs).property(
+            "requiredReports",
+            project.provider(
+                object : java.util.concurrent.Callable<List<String>> {
+                    override fun call() = reports.matching { it.required.get() }.map { it.name }.sorted()
+                },
+            ),
+        )
+
         // Drain the reports container's internal "pendingMap" after every configureEach block
         // has run for this task (including ones registered by the user that add reports via
         // reports.register() directly, bypassing the reports(Action) method above).
