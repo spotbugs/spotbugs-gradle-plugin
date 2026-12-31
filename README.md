@@ -84,6 +84,13 @@ spotbugs {
 ```
 </details>
 
+Use a SpotBugs XML report (`<BugCollection>`) as a baseline to ignore existing findings.
+
+1. Enable XML reporting with `tasks.spotbugsMain { reports.create("xml") }`.
+2. Comment out `baselineFile` and run `./gradlew spotbugsMain`.
+3. Review `main.xml` in `reportsDir` (`build/spotbugs` in the example above). The report is generated even if the task fails due to findings.
+4. Copy it to `baseline.xml` next to your build script and uncomment `baselineFile`.
+
 Configure `spotbugsPlugin` to apply any SpotBugs plugin:
 
 ```kotlin
